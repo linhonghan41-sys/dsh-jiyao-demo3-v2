@@ -702,3 +702,29 @@ test('the Whisper install route starts the original installer and reports a miss
     else process.env.JIYAO_WHISPER_PYTHON = previousPython
   }
 })
+
+test('the Whisper model route returns device-matched recommendations and rejects unknown install models', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'jiyao-host-route-'))
+  process.env.DSH_HOME = home
+  const previousPython = process.env.JIYAO_WHISPER_PYTHON
+  delete process.env.JIYAO_WHISPER_PYTHON
+  const harness = makeHarness(t, home)
+  await harness.listen()
+  try {
+    const response = await harness.request(`${API}/whisper/models`)
+    assert.equal(response.status, 200)
+    const payload = await response.json()
+    assert.equal(payload.schema, 'jiyao-demo3.whisper-models.v1')
+    assert.equal(payload.models.length, 6)
+    assert.ok(payload.models.some(model => model.id === payload.recommended && model.recommended))
+    assert.ok(payload.host && payload.host.chip)
+    const bad = await harness.json(`${API}/whisper/install`, 'POST', {
+      workspaceId: harness.workspace.id, modelId: 'not-a-model',
+    })
+    assert.equal(bad.status, 400)
+    assert.match((await bad.json()).error, /Whisper 模型/)
+  } finally {
+    if (previousPython === undefined) delete process.env.JIYAO_WHISPER_PYTHON
+    else process.env.JIYAO_WHISPER_PYTHON = previousPython
+  }
+})

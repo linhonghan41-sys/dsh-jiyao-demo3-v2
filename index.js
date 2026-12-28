@@ -18,7 +18,8 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
+import { promisify } from 'node:util'
 import { scanWhisperModels } from './whisper-scan.js'
 
 export const name = 'jiyao-demo3-v2'
@@ -27,7 +28,9 @@ export const inject = ['webServer', 'skills']
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SKILL_DIR = path.join(HERE, 'skill')
 const SKILL_NAME = 'jiyao-demo3-v2'
-const VERSION = '1.9.6'
+const VERSION = '1.10.1'
+const execFileAsync = promisify(execFile)
+const WHISPER_MODEL_IDS = new Set(['tiny', 'base', 'small', 'medium', 'large-v3-turbo', 'large-v3'])
 const API_PREFIX = '/api/jiyao-demo3-v2'
 const MAX_JSON_BYTES = 128 * 1024
 const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
@@ -998,6 +1001,7 @@ function publicWhisperInstall(record) {
     workspaceId: record.workspaceId,
     workspaceTitle: record.workspaceTitle,
     workspacePath: record.workspacePath,
+    modelId: record.modelId || null,
     state: record.state,
     startedAt: record.startedAt,
     endedAt: record.endedAt || null,
@@ -1007,7 +1011,7 @@ function publicWhisperInstall(record) {
   }
 }
 
-function startWhisperInstall(ctx, installations, workspace) {
+function startWhisperInstall(ctx, installations, workspace, modelId = null) {
   const active = [...installations.values()].find(item => item.workspaceId === workspace.id && item.state === 'running')
   if (active) throw new HttpError(409, '这个工作区正在部署 Whisper，请等待当前部署完成')
   const workspaceDirectoryPath = workspaceDirectory(ctx, workspace)
@@ -1017,6 +1021,7 @@ function startWhisperInstall(ctx, installations, workspace) {
     workspaceId: workspace.id,
     workspaceTitle: workspace.title || path.basename(workspaceDirectoryPath) || workspaceDirectoryPath,
     workspacePath: workspaceDirectoryPath,
+    modelId,
     state: 'running',
     startedAt: Date.now(),
     endedAt: null,
@@ -1029,7 +1034,9 @@ function startWhisperInstall(ctx, installations, workspace) {
   const python = process.env.JIYAO_WHISPER_PYTHON || 'python3'
   let child
   try {
-    child = spawn(python, [script, 'install', '--workspace', workspaceDirectoryPath], {
+    const args = [script, 'install', '--workspace', workspaceDirectoryPath]
+    if (modelId) args.push('--model-id', modelId)
+    child = spawn(python, args, {
       cwd: SKILL_DIR,
       env: { ...process.env, PYTHONUNBUFFERED: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -1075,7 +1082,9 @@ async function handleWhisperInstall(ctx, installations, req, res, url) {
   requireJson(req)
   const body = await readJsonBody(req)
   const workspace = requireWorkspace(ctx, body.workspaceId)
-  const record = startWhisperInstall(ctx, installations, workspace)
+  const modelId = typeof body.modelId === 'string' ? body.modelId.trim() : ''
+  if (modelId && !WHISPER_MODEL_IDS.has(modelId)) throw new HttpError(400, '未知的 Whisper 模型')
+  const record = startWhisperInstall(ctx, installations, workspace, modelId || null)
   if (installations.size > 30) {
     for (const [id, item] of installations) {
       if (item.state === 'running' || installations.size <= 20) continue
@@ -1083,6 +1092,32 @@ async function handleWhisperInstall(ctx, installations, req, res, url) {
     }
   }
   sendJson(res, 202, { ok: true, installation: publicWhisperInstall(record) })
+}
+
+async function handleWhisperModels(req, res) {
+  if (req.method !== 'GET') throw new HttpError(405, '方法不允许')
+  const script = path.join(SKILL_DIR, 'scripts', 'whisper_env.py')
+  const python = process.env.JIYAO_WHISPER_PYTHON || 'python3'
+  let stdout = ''
+  try {
+    ({ stdout } = await execFileAsync(python, [script, 'recommend'], {
+      cwd: SKILL_DIR,
+      timeout: 20_000,
+      maxBuffer: 1024 * 1024,
+    }))
+  } catch (error) {
+    throw new HttpError(500, `无法读取本机性能信息：${error && error.message ? error.message : String(error)}`)
+  }
+  let payload
+  try {
+    payload = JSON.parse(stdout)
+  } catch {
+    throw new HttpError(500, '本机模型推荐数据格式错误')
+  }
+  if (!payload || typeof payload.recommended !== 'string' || !Array.isArray(payload.models)) {
+    throw new HttpError(500, '本机模型推荐数据不完整')
+  }
+  sendJson(res, 200, payload)
 }
 
 function whisperRunsDirectory() {
@@ -1395,6 +1430,10 @@ export function apply(ctx) {
 
   route(`${API_PREFIX}/whisper/scan`, async (req, res, url) => {
     await handleWhisperScan(ctx, req, res, url)
+  })
+
+  route(`${API_PREFIX}/whisper/models`, async (req, res) => {
+    await handleWhisperModels(req, res)
   })
 
   route(`${API_PREFIX}/whisper/install`, async (req, res, url) => {

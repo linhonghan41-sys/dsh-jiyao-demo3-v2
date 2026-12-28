@@ -145,7 +145,7 @@ window.__ModuleLoader__.load({
       'whisper.useForTask': 'Use for this task',
       'whisper.selected': 'Selected for this task',
       'whisper.installTitle': 'Install Whisper',
-      'whisper.installDesc': 'Downloads faster-whisper and the default model over the network. This can take a few minutes.',
+      'whisper.installDesc': 'Downloads faster-whisper and the selected model. This can take a few minutes.',
       'whisper.install': 'Install in workspace',
       'whisper.installing': 'Installing Whisper…',
       'whisper.installRunning': 'Installing faster-whisper and the model. This can take several minutes.',
@@ -156,6 +156,24 @@ window.__ModuleLoader__.load({
       'whisper.installLog': 'Latest log',
       'whisper.installAgain': 'Install again',
       'whisper.scanFailed': 'Whisper scan failed: {message}',
+      'whisper.hostMeta': '{chip} · {gpu}-core GPU · {memory} GB memory',
+      'whisper.hostMetaNoGpu': '{chip} · {memory} GB memory',
+      'whisper.modelsLoading': 'Reading this Mac’s GPU and memory…',
+      'whisper.modelsFailed': 'Could not read the device recommendation: {message}',
+      'whisper.installModelAria': 'Whisper models to install',
+      'whisper.modelChoiceTitle': 'Model',
+      'whisper.recommended': 'Recommended',
+      'whisper.installModelLine': 'Model: {model}',
+      'whisper.fit.appleTurbo': '{chip} has {gpu} GPU cores and {memory} GB unified memory, so large-v3-turbo balances speed and Chinese accuracy.',
+      'whisper.fit.appleSmall': '{chip} is better matched with a lighter model; small balances speed and Chinese accuracy.',
+      'whisper.fit.generic': 'A balanced choice for this machine’s memory.',
+      'whisper.fit.genericLow': 'A light choice for a low-memory machine.',
+      'whisper.model.large-v3-turbo': 'Speed and accuracy balanced; best for most interviews.',
+      'whisper.model.medium': 'Higher accuracy, slower than turbo.',
+      'whisper.model.small': 'Light and fast; good on entry Apple chips.',
+      'whisper.model.large-v3': 'Highest accuracy; slowest and largest.',
+      'whisper.model.base': 'Quick drafts; lower accuracy.',
+      'whisper.model.tiny': 'Fastest; lowest accuracy.',
       'whisper.activeTitle': 'Whisper transcription queue',
       'whisper.runMeta': '{audio} · {percent}% · {segments} segment(s)',
       'whisper.queueMeta': '{audio} · Queued, {position} of {total}',
@@ -292,7 +310,7 @@ window.__ModuleLoader__.load({
       'whisper.useForTask': '用于本任务',
       'whisper.selected': '已选用于本任务',
       'whisper.installTitle': '安装 Whisper',
-      'whisper.installDesc': '会联网下载 faster-whisper 和默认模型，可能需要几分钟。',
+      'whisper.installDesc': '会联网下载 faster-whisper 和所选模型，可能需要几分钟。',
       'whisper.install': '安装到工作区',
       'whisper.installing': '正在安装 Whisper…',
       'whisper.installRunning': '正在安装 faster-whisper 与模型，可能需要几分钟。',
@@ -303,6 +321,24 @@ window.__ModuleLoader__.load({
       'whisper.installLog': '最近安装日志',
       'whisper.installAgain': '再次安装',
       'whisper.scanFailed': 'Whisper 扫描失败：{message}',
+      'whisper.hostMeta': '{chip} · {gpu} 核 GPU · {memory} GB 统一内存',
+      'whisper.hostMetaNoGpu': '{chip} · {memory} GB 内存',
+      'whisper.modelsLoading': '正在读取本机 GPU 与内存…',
+      'whisper.modelsFailed': '无法读取设备推荐：{message}',
+      'whisper.installModelAria': '可安装的 Whisper 模型',
+      'whisper.modelChoiceTitle': '模型选择',
+      'whisper.recommended': '推荐',
+      'whisper.installModelLine': '模型：{model}',
+      'whisper.fit.appleTurbo': '{chip} 配备 {gpu} 核 GPU 与 {memory} GB 统一内存，large-v3-turbo 兼顾速度与中文准确率。',
+      'whisper.fit.appleSmall': '{chip} 更适合轻量模型，small 在速度与中文准确率之间更均衡。',
+      'whisper.fit.generic': '适合当前机器内存的均衡选择。',
+      'whisper.fit.genericLow': '内存有限，选择轻量模型。',
+      'whisper.model.large-v3-turbo': '速度与准确率均衡，适合大多数访谈。',
+      'whisper.model.medium': '准确率更高，速度慢于 turbo。',
+      'whisper.model.small': '轻量快速，入门 Apple 芯片的均衡选择。',
+      'whisper.model.large-v3': '准确率最高，速度最慢、体积最大。',
+      'whisper.model.base': '适合快速预览，准确率较低。',
+      'whisper.model.tiny': '速度最快，准确率最低。',
       'whisper.activeTitle': 'Whisper 转录队列',
       'whisper.runMeta': '{audio} · {percent}% · {segments} 段',
       'whisper.queueMeta': '{audio} · 排队第 {position}/{total} 位',
@@ -475,6 +511,30 @@ window.__ModuleLoader__.load({
 .jiyao-whisper-install-head > div { flex: 1 1 420px; min-width: 0; }
 .jiyao-whisper-install-title { margin: 0 0 4px; font-size: 13px; font-weight: 600; line-height: 1.45; }
 .jiyao-whisper-install-status { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; }
+.jiyao-fit { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-base)); }
+.jiyao-install-details { border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-base); }
+.jiyao-install-summary { display: flex; align-items: center; gap: 12px; padding: 12px; list-style: none; cursor: pointer; border-radius: 10px; }
+.jiyao-install-summary::-webkit-details-marker { display: none; }
+.jiyao-install-summary::after { content: ''; flex: none; width: 7px; height: 7px; border-right: 1.5px solid var(--dsw-alias-label-secondary); border-bottom: 1.5px solid var(--dsw-alias-label-secondary); transform: rotate(45deg); transition: transform 160ms var(--jiyao-ease); }
+.jiyao-install-details[open] > .jiyao-install-summary::after { transform: rotate(-135deg); }
+.jiyao-install-summary:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.jiyao-install-summary-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.jiyao-install-summary-model { margin-left: auto; color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.4; }
+.jiyao-install-details-body { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.jiyao-install-details-body .jiyao-fit { padding: 0; border: 0; border-radius: 0; background: none; }
+.jiyao-fit-host { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.jiyao-fit-reason { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; }
+.jiyao-install-models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.jiyao-install-model { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-base); cursor: pointer; }
+.jiyao-install-model:hover { border-color: var(--dsw-alias-border-l2); }
+.jiyao-install-model--selected { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-base)); }
+.jiyao-install-model:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.jiyao-install-model input { flex: none; margin-top: 2px; accent-color: var(--dsw-alias-brand-primary); }
+.jiyao-install-model-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jiyao-install-model-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.jiyao-fit-tag { display: inline-flex; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-label-primary); font-size: 11px; font-weight: 500; line-height: 1.4; }
+.jiyao-install-model-meta { color: var(--dsw-alias-label-secondary); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 1.4; }
+.jiyao-install-model-note { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.45; }
 .jiyao-install-log { margin: 0; padding: 12px; max-height: 150px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-secondary); font-family: var(--jiyao-mono); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .jiyao-whisper-active { margin-top: 16px; padding: 16px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, var(--dsw-alias-border-l1)); border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 6%, var(--dsw-alias-bg-layer-1)); }
 .jiyao-whisper-active-head { margin-bottom: 4px; }
@@ -537,6 +597,7 @@ window.__ModuleLoader__.load({
 @media (max-width: 720px) {
   .jiyao-inner { padding-left: max(16px, calc(var(--dsh-frame-leading-clearance, 0px) + 12px)); padding-right: 16px; padding-bottom: 44px; }
   .jiyao-grid-two { grid-template-columns: 1fr; }
+  .jiyao-install-models { grid-template-columns: 1fr; }
   .jiyao-card { padding: 16px; }
   .jiyao-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 8px; }
   .jiyao-hero-icon { width: 40px; height: 40px; border-radius: 12px; }
@@ -632,6 +693,12 @@ window.__ModuleLoader__.load({
       if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
       if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
       return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
+    }
+
+    function formatHostMemory(value) {
+      const number = Number(value)
+      if (!Number.isFinite(number) || number <= 0) return '—'
+      return Number.isInteger(number) ? String(number) : number.toFixed(1)
     }
 
     function fileKey(file) {
@@ -804,6 +871,10 @@ window.__ModuleLoader__.load({
       const [whisperScanning, setWhisperScanning] = useState(false)
       const [whisperScanError, setWhisperScanError] = useState('')
       const [whisperChoice, setWhisperChoice] = useState('')
+      const [whisperModelCatalog, setWhisperModelCatalog] = useState(null)
+      const [whisperModelsLoading, setWhisperModelsLoading] = useState(true)
+      const [whisperModelsError, setWhisperModelsError] = useState('')
+      const [whisperInstallModel, setWhisperInstallModel] = useState('')
       const [whisperInstall, setWhisperInstall] = useState(null)
       const [whisperInstallError, setWhisperInstallError] = useState('')
       const [whisperRuns, setWhisperRuns] = useState([])
@@ -959,6 +1030,22 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
+      const loadWhisperModels = React.useCallback(async () => {
+        setWhisperModelsLoading(true)
+        try {
+          const payload = await apiRequest('/whisper/models', { method: 'GET' })
+          setWhisperModelCatalog(payload)
+          setWhisperModelsError('')
+          setWhisperInstallModel(previous => (payload.models || []).some(model => model.id === previous)
+            ? previous
+            : (payload.recommended || (payload.models || [])[0]?.id || ''))
+        } catch (error) {
+          setWhisperModelsError(error && error.message ? error.message : String(error))
+        } finally {
+          setWhisperModelsLoading(false)
+        }
+      }, [])
+
       useEffect(() => {
         void loadJobs(false)
         const interval = window.setInterval(() => {
@@ -979,6 +1066,10 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         void loadWhisperScan()
       }, [loadWhisperScan])
+
+      useEffect(() => {
+        void loadWhisperModels()
+      }, [loadWhisperModels])
 
       useEffect(() => {
         if (!whisperInstall || whisperInstall.state !== 'running') return undefined
@@ -1274,6 +1365,9 @@ window.__ModuleLoader__.load({
         : t('field.reasoningDefault')
       const whisperModels = Array.isArray(whisperScan?.models) ? whisperScan.models : []
       const whisperCoverage = whisperScan?.coverage || null
+      const whisperRecommendation = whisperModelCatalog
+      const whisperCandidates = Array.isArray(whisperRecommendation?.models) ? whisperRecommendation.models : []
+      const whisperHost = whisperRecommendation?.host || null
       const archivedJobCount = jobs.filter(job => job.archived).length
       const visibleJobs = jobs
         .filter(job => showArchived || !job.archived)
@@ -1308,7 +1402,7 @@ window.__ModuleLoader__.load({
           const payload = await apiRequest('/whisper/install', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ workspaceId }),
+            body: JSON.stringify({ workspaceId, ...(whisperInstallModel ? { modelId: whisperInstallModel } : {}) }),
           })
           setWhisperInstall(payload.installation)
         } catch (error) {
@@ -1694,11 +1788,70 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'jiyao-btn',
                   onClick: () => { void installWhisper() },
-                  disabled: whisperInstall?.state === 'running' || !workspaceId || Boolean(busy),
+                  disabled: whisperInstall?.state === 'running' || !workspaceId || Boolean(busy) || whisperModelsLoading,
                 }, whisperInstall?.state === 'running'
                   ? t('whisper.installing')
                   : whisperInstall?.state === 'done' ? t('whisper.installAgain') : t('whisper.install')),
               ),
+              whisperModelsLoading
+                ? e('div', { className: 'jiyao-whisper-scanning', role: 'status' }, t('whisper.modelsLoading'))
+                : whisperModelsError
+                  ? e('div', { className: 'jiyao-alert', role: 'alert' }, t('whisper.modelsFailed', { message: whisperModelsError }))
+                  : whisperCandidates.length
+                    ? e('details', { className: 'jiyao-install-details' },
+                        e('summary', { className: 'jiyao-install-summary' },
+                          e('span', { className: 'jiyao-install-summary-title' }, t('whisper.modelChoiceTitle')),
+                          e('span', { className: 'jiyao-install-summary-model' },
+                            `${whisperInstallModel || whisperRecommendation?.recommended || ''}${whisperCandidates.find(model => model.id === whisperInstallModel)?.recommended ? ` · ${t('whisper.recommended')}` : ''}`,
+                          ),
+                        ),
+                        e('div', { className: 'jiyao-install-details-body' },
+                          e('div', { className: 'jiyao-fit' },
+                            whisperHost
+                              ? e('span', { className: 'jiyao-fit-host' },
+                                  whisperHost.gpuCores > 0
+                                    ? t('whisper.hostMeta', { chip: whisperHost.chip, gpu: whisperHost.gpuCores, memory: formatHostMemory(whisperHost.memoryGb) })
+                                    : t('whisper.hostMetaNoGpu', { chip: whisperHost.chip, memory: formatHostMemory(whisperHost.memoryGb) }),
+                                )
+                              : null,
+                            whisperRecommendation?.reasonKey
+                              ? e('p', { className: 'jiyao-fit-reason', id: 'jiyao-whisper-fit-reason' },
+                                  t(whisperRecommendation.reasonKey, whisperRecommendation.reasonParams || {}),
+                                )
+                              : null,
+                          ),
+                          e('div', {
+                            className: 'jiyao-install-models',
+                            role: 'radiogroup',
+                            'aria-label': t('whisper.installModelAria'),
+                            'aria-describedby': whisperRecommendation?.reasonKey ? 'jiyao-whisper-fit-reason' : undefined,
+                          }, whisperCandidates.map(model => {
+                            const selected = whisperInstallModel === model.id
+                            return e('label', {
+                              key: model.id,
+                              className: `jiyao-install-model${selected ? ' jiyao-install-model--selected' : ''}`,
+                            },
+                              e('input', {
+                                type: 'radio',
+                                name: 'jiyao-install-model',
+                                value: model.id,
+                                checked: selected,
+                                disabled: whisperInstall?.state === 'running' || Boolean(busy),
+                                onChange: () => { setWhisperInstallModel(model.id); setWhisperInstallError('') },
+                              }),
+                              e('span', { className: 'jiyao-install-model-copy' },
+                                e('span', { className: 'jiyao-install-model-name' },
+                                  model.id,
+                                  model.recommended ? e('span', { className: 'jiyao-fit-tag' }, t('whisper.recommended')) : null,
+                                ),
+                                e('span', { className: 'jiyao-install-model-meta' }, `${formatBytes(model.sizeBytes)} · ${model.params}`),
+                                e('span', { className: 'jiyao-install-model-note' }, t(`whisper.model.${model.id}`)),
+                              ),
+                            )
+                          })),
+                        ),
+                      )
+                    : null,
               whisperInstallError
                 ? e('div', { className: 'jiyao-alert', role: 'alert' }, whisperInstallError)
                 : null,
@@ -1713,6 +1866,9 @@ window.__ModuleLoader__.load({
                     ),
                     whisperInstall.workspaceTitle
                       ? e('div', { className: 'jiyao-help' }, t('whisper.installTarget', { title: whisperInstall.workspaceTitle }))
+                      : null,
+                    whisperInstall.modelId
+                      ? e('div', { className: 'jiyao-help' }, t('whisper.installModelLine', { model: whisperInstall.modelId }))
                       : null,
                   )
                 : null,

@@ -139,7 +139,71 @@ class WhisperToolTests(unittest.TestCase):
                          encoding='utf-8')
             segs = cct.load_segments(p)
             self.assertEqual(len(segs), 2)
-            self.assertEqual(segs[0]['text'], '甲。')
+        self.assertEqual(segs[0]['text'], '甲。')
+
+    def test_whisper_model_recommendation_by_apple_chip_class(self):
+        cases = [
+            ('Apple M1', 8, 8, 'small'),
+            ('Apple M1', 8, 16, 'small'),
+            ('Apple M1 Pro', 16, 16, 'large-v3-turbo'),
+            ('Apple M2', 10, 8, 'small'),
+            ('Apple M2', 10, 16, 'large-v3-turbo'),
+            ('Apple M3', 10, 16, 'large-v3-turbo'),
+            ('Apple M4', 10, 16, 'large-v3-turbo'),
+            ('Apple M5', 8, 16, 'large-v3-turbo'),
+            ('Apple M5 Pro', 20, 24, 'large-v3-turbo'),
+        ]
+        for chip, gpu, memory, expected in cases:
+            generation, tier = whisper_env._parse_chip(chip)
+            host = {'appleSilicon': True, 'chip': chip, 'generation': generation,
+                    'tier': tier, 'gpuCores': gpu, 'memoryGb': memory}
+            result = whisper_env.recommend_models(host)
+            self.assertEqual(result['recommended'], expected, chip)
+            self.assertEqual(len(result['models']), 6)
+            self.assertEqual(result['models'][0]['id'], expected)
+            self.assertEqual(sum(1 for m in result['models'] if m['recommended']), 1)
+            self.assertTrue(all('sizeBytes' in m and 'repoId' in m for m in result['models']))
+
+    def test_whisper_model_recommendation_fallback_and_generic_hosts(self):
+        generic = whisper_env.recommend_models({
+            'appleSilicon': False, 'chip': 'x86_64', 'gpuCores': 0, 'memoryGb': 16,
+        })
+        self.assertEqual(generic['recommended'], 'medium')
+        self.assertEqual(generic['reasonKey'], 'whisper.fit.generic')
+        low = whisper_env.recommend_models({
+            'appleSilicon': False, 'chip': 'x86_64', 'gpuCores': 0, 'memoryGb': 4,
+        })
+        self.assertEqual(low['recommended'], 'base')
+        self.assertEqual(len(whisper_env.recommend_models({'appleSilicon': True,
+            'chip': 'Apple M2', 'generation': 2, 'tier': 'base', 'gpuCores': 10,
+            'memoryGb': 16})['models']), 6)
+
+    def test_whisper_install_uses_explicit_or_recommended_model(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake_vp = Path(d) / 'venv-python'
+            with mock.patch.object(whisper_env, '_venv_python', return_value=fake_vp), \
+                    mock.patch.object(whisper_env, '_run') as run, \
+                    mock.patch.object(whisper_env, 'is_model_dir', return_value=True):
+                out = whisper_env.install(d, model_id='small')
+            self.assertEqual(out['model_id'], 'small')
+            self.assertEqual(out['model_name'], 'small')
+            self.assertEqual(out['repo_id'], 'Systran/faster-whisper-small')
+            manifest = json.loads((Path(d) / '.jiyao_whisper' / 'manifest.json').read_text(encoding='utf-8'))
+            self.assertEqual(manifest['model_name'], 'small')
+            self.assertGreaterEqual(run.call_count, 2)
+        with tempfile.TemporaryDirectory() as d:
+            fake_vp = Path(d) / 'venv-python'
+            with mock.patch.object(whisper_env, '_venv_python', return_value=fake_vp), \
+                    mock.patch.object(whisper_env, '_run'), \
+                    mock.patch.object(whisper_env, 'is_model_dir', return_value=True), \
+                    mock.patch.object(whisper_env, 'recommend_models', return_value={'recommended': 'small', 'host': {}}):
+                out = whisper_env.install(d)
+            self.assertEqual(out['model_name'], 'small')
+            self.assertEqual(out['repo_id'], 'Systran/faster-whisper-small')
+            self.assertEqual(out['recommended']['recommended'], 'small')
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(ValueError):
+                whisper_env.install(d, model_id='does-not-exist')
 
 
 if __name__ == '__main__':

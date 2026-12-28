@@ -1,6 +1,6 @@
 {
   "name": "dsh-jiyao-demo3-v2",
-  "version": "1.9.6",
+  "version": "1.10.1",
   "private": true,
   "type": "module",
   "description": "Adds an Interview minutes sidebar workbench with in-plugin conversation, workspace-linked task archive/delete, live model and reasoning-effort selection, workspace selection, whole-machine Whisper model discovery/install, interruption-triggered Whisper process/model release, standardized final minutes filenames, automatic conversation titles, post-create upload clearing, a FIFO multi-task Whisper queue, and a Qwen 音视频速读 browser bridge for automatic second transcripts and crosscheck.",

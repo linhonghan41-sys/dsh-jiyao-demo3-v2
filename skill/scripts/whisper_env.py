@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -19,6 +20,71 @@ from pathlib import Path
 WORK_DIR = ".jiyao_whisper"
 DEFAULT_MODEL = "large-v3-turbo"
 DEFAULT_REPO = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+
+# Models are CTranslate2/faster-whisper conversions so they can be installed and
+# loaded by the existing transcription runner. Sizes are approximate download
+# sizes; speed/quality ranks are relative within this catalog, not WER values.
+MODEL_CATALOG = (
+    {
+        "id": "large-v3-turbo", "name": "large-v3-turbo",
+        "repo_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+        "size_mb": 1540, "params": "809M", "quality": 5.0, "speed": 4.5,
+    },
+    {
+        "id": "large-v3", "name": "large-v3",
+        "repo_id": "Systran/faster-whisper-large-v3",
+        "size_mb": 3090, "params": "1.55B", "quality": 6.0, "speed": 1.8,
+    },
+    {
+        "id": "medium", "name": "medium",
+        "repo_id": "Systran/faster-whisper-medium",
+        "size_mb": 1530, "params": "769M", "quality": 4.4, "speed": 2.6,
+    },
+    {
+        "id": "small", "name": "small",
+        "repo_id": "Systran/faster-whisper-small",
+        "size_mb": 484, "params": "244M", "quality": 3.4, "speed": 5.0,
+    },
+    {
+        "id": "base", "name": "base",
+        "repo_id": "Systran/faster-whisper-base",
+        "size_mb": 145, "params": "74M", "quality": 2.2, "speed": 8.0,
+    },
+    {
+        "id": "tiny", "name": "tiny",
+        "repo_id": "Systran/faster-whisper-tiny",
+        "size_mb": 75, "params": "39M", "quality": 1.2, "speed": 10.0,
+    },
+)
+MODEL_BY_ID = {model["id"]: model for model in MODEL_CATALOG}
+
+# Alternative ordering per recommended model: recommended first, then the most
+# sensible trade-offs for that memory/GPU class.
+CANDIDATE_ORDER = {
+    "large-v3-turbo": ["large-v3-turbo", "medium", "small", "large-v3", "base", "tiny"],
+    "small": ["small", "base", "medium", "large-v3-turbo", "tiny", "large-v3"],
+    "medium": ["medium", "large-v3-turbo", "small", "large-v3", "base", "tiny"],
+    "large-v3": ["large-v3", "large-v3-turbo", "medium", "small", "base", "tiny"],
+    "base": ["base", "small", "tiny", "medium", "large-v3-turbo", "large-v3"],
+}
+
+# Fallback GPU core counts when system_profiler is unavailable or slow.
+_ESTIMATED_GPU_CORES = {
+    (1, "base"): 8, (1, "pro"): 16, (1, "max"): 32, (1, "ultra"): 48,
+    (2, "base"): 10, (2, "pro"): 19, (2, "max"): 38, (2, "ultra"): 76,
+    (3, "base"): 10, (3, "pro"): 18, (3, "max"): 40, (3, "ultra"): 80,
+    (4, "base"): 10, (4, "pro"): 20, (4, "max"): 40,
+    (5, "base"): 10, (5, "pro"): 20, (5, "max"): 40,
+}
+
+# Approximate unified-memory bandwidth in GB/s; used only for fit scoring.
+_MEMORY_BANDWIDTH = {
+    (1, "base"): 68, (1, "pro"): 200, (1, "max"): 400, (1, "ultra"): 800,
+    (2, "base"): 100, (2, "pro"): 200, (2, "max"): 400, (2, "ultra"): 800,
+    (3, "base"): 100, (3, "pro"): 150, (3, "max"): 400, (3, "ultra"): 800,
+    (4, "base"): 120, (4, "pro"): 273, (4, "max"): 546,
+    (5, "base"): 153, (5, "pro"): 307, (5, "max"): 600, (5, "ultra"): 800,
+}
 
 
 def is_model_dir(path):
@@ -151,6 +217,156 @@ def detect_devices():
     }
 
 
+def _sysctl(name):
+    try:
+        proc = subprocess.run(["sysctl", "-n", name], timeout=3, capture_output=True, text=True)
+        if proc.returncode == 0:
+            return proc.stdout.strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _apple_gpu_cores(chip_name):
+    """Read the actual GPU core count from system_profiler on macOS."""
+    try:
+        proc = subprocess.run(
+            ["system_profiler", "SPDisplaysDataType", "-json"],
+            timeout=4, capture_output=True, text=True,
+        )
+        data = json.loads(proc.stdout or "{}")
+        for item in data.get("SPDisplaysDataType", []):
+            cores = item.get("sppci_cores")
+            if isinstance(cores, int) and cores > 0:
+                return cores
+            if isinstance(cores, str) and cores.isdigit() and int(cores) > 0:
+                return int(cores)
+    except Exception:
+        pass
+    return 0
+
+
+def _parse_chip(chip_name):
+    """Return (generation, tier) from names such as 'Apple M5 Pro'."""
+    name = chip_name or ""
+    match = re.search(r"\bM(\d+)\b", name, re.IGNORECASE)
+    generation = int(match.group(1)) if match else 0
+    lower = name.lower()
+    if "ultra" in lower:
+        tier = "ultra"
+    elif "max" in lower:
+        tier = "max"
+    elif "pro" in lower:
+        tier = "pro"
+    else:
+        tier = "base"
+    return generation, tier
+
+
+def detect_host():
+    """Detect the machine's chip, GPU cores and unified memory without a GPU run."""
+    system = platform.system()
+    arch = platform.machine().lower()
+    apple = system == "Darwin" and arch in ("arm64", "aarch64")
+    chip = ""
+    gpu_cores = 0
+    memory_bytes = 0
+    gen, tier = 0, "base"
+    if apple:
+        chip = _sysctl("machdep.cpu.brand_string") or "Apple Silicon"
+        raw_mem = _sysctl("hw.memsize") or ""
+        try:
+            memory_bytes = int(raw_mem)
+        except ValueError:
+            memory_bytes = 0
+        gen, tier = _parse_chip(chip)
+        gpu_cores = _apple_gpu_cores(chip) or _ESTIMATED_GPU_CORES.get((gen, tier), 0)
+    else:
+        chip = platform.processor() or platform.machine() or "Unknown CPU"
+        try:
+            memory_bytes = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+        except Exception:
+            memory_bytes = 0
+    memory_gb = round(memory_bytes / (1024 ** 3), 1) if memory_bytes else 0.0
+    bandwidth = _MEMORY_BANDWIDTH.get((gen, tier), 0) if apple else 0
+    return {
+        "platform": system,
+        "architecture": arch,
+        "appleSilicon": apple,
+        "chip": chip,
+        "generation": gen,
+        "tier": tier,
+        "gpuCores": gpu_cores,
+        "memoryGb": memory_gb,
+        "memoryBandwidthGbps": bandwidth,
+        "acceleration": "mps" if apple else "cpu",
+    }
+
+
+def _format_memory(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "0"
+    return str(int(number)) if number.is_integer() else ("%.1f" % number)
+
+
+def recommend_models(host=None):
+    """Pick a speed/quality-balanced model and order candidates for the host."""
+    host = dict(host or detect_host())
+    memory = float(host.get("memoryGb") or 0)
+    if host.get("appleSilicon"):
+        generation = int(host.get("generation") or 0)
+        tier = str(host.get("tier") or "base")
+        gpu = int(host.get("gpuCores") or 0)
+        # M1 base (8/16 GB) is still memory-bandwidth limited; small is the
+        # safer speed/quality balance. Modern base chips with 16 GB+ and all
+        # Pro/Max/Ultra chips can run the 809M turbo model efficiently.
+        modern = tier in ("pro", "max", "ultra") or (generation >= 2 and gpu >= 8)
+        if memory >= 15.5 and modern:
+            recommended = "large-v3-turbo"
+            reason_key = "whisper.fit.appleTurbo"
+        else:
+            recommended = "small"
+            reason_key = "whisper.fit.appleSmall"
+    else:
+        if memory >= 16:
+            recommended = "medium"
+            reason_key = "whisper.fit.generic"
+        elif memory >= 8:
+            recommended = "small"
+            reason_key = "whisper.fit.generic"
+        else:
+            recommended = "base"
+            reason_key = "whisper.fit.genericLow"
+    order = CANDIDATE_ORDER.get(recommended, [m["id"] for m in MODEL_CATALOG])
+    models = []
+    for model_id in order:
+        spec = MODEL_BY_ID[model_id]
+        models.append({
+            "id": spec["id"],
+            "name": spec["name"],
+            "repoId": spec["repo_id"],
+            "sizeBytes": spec["size_mb"] * 1024 * 1024,
+            "params": spec["params"],
+            "recommended": model_id == recommended,
+            "qualityRank": spec["quality"],
+            "speedRank": spec["speed"],
+        })
+    return {
+        "schema": "jiyao-demo3.whisper-models.v1",
+        "host": host,
+        "recommended": recommended,
+        "reasonKey": reason_key,
+        "reasonParams": {
+            "chip": host.get("chip") or "",
+            "gpu": host.get("gpuCores") or 0,
+            "memory": _format_memory(memory),
+        },
+        "models": models,
+    }
+
+
 def probe_environment(workspace, extra_dirs=None):
     ws = Path(workspace).expanduser().resolve()
     models = discover_models(ws, extra_dirs)
@@ -173,12 +389,27 @@ def _run(cmd):
     subprocess.run(cmd, check=True)
 
 
-def install(workspace, repo_id=DEFAULT_REPO, model_name=DEFAULT_MODEL):
+def install(workspace, repo_id=None, model_name=None, model_id=None):
     """Install faster-whisper and one model under the current workspace.
 
     The caller must have obtained the user's permission before invoking this.
     """
     ws = Path(workspace).expanduser().resolve()
+    recommendation = None
+    if model_id:
+        spec = MODEL_BY_ID.get(model_id)
+        if spec is None:
+            raise ValueError("未知的 Whisper 模型：%s" % model_id)
+        repo_id = repo_id or spec["repo_id"]
+        model_name = model_name or spec["name"]
+    elif repo_id is None and model_name is None:
+        recommendation = recommend_models()
+        spec = MODEL_BY_ID[recommendation["recommended"]]
+        repo_id = spec["repo_id"]
+        model_name = spec["name"]
+    else:
+        repo_id = repo_id or DEFAULT_REPO
+        model_name = model_name or DEFAULT_MODEL
     root = ws / WORK_DIR
     venv = root / "venv"
     model_dir = root / "models" / model_name
@@ -205,12 +436,15 @@ def install(workspace, repo_id=DEFAULT_REPO, model_name=DEFAULT_MODEL):
 
     manifest = root / "manifest.json"
     manifest.write_text(json.dumps({
-        "model_name": model_name, "repo_id": repo_id,
+        "model_id": model_id or model_name, "model_name": model_name, "repo_id": repo_id,
         "model_dir": str(model_dir), "installed_at": int(time.time()),
+        "recommended": (recommendation or {}).get("recommended"),
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
         "workspace": str(ws), "venv_python": str(vp),
         "model_dir": str(model_dir), "manifest": str(manifest),
+        "model_id": model_id or model_name, "model_name": model_name, "repo_id": repo_id,
+        "recommended": recommendation,
     }
 
 
@@ -221,10 +455,13 @@ def main():
     p.add_argument("--workspace", default=".")
     p.add_argument("--model-dir", action="append", default=[])
     p.add_argument("--json-out")
+    r = sp.add_parser("recommend", help="检查芯片 GPU/内存并推荐均衡的 Whisper 模型与候选列表")
+    r.add_argument("--json-out")
     i = sp.add_parser("install", help="在用户同意后安装 faster-whisper 与模型到当前工作区")
     i.add_argument("--workspace", default=".")
-    i.add_argument("--repo-id", default=DEFAULT_REPO)
-    i.add_argument("--model-name", default=DEFAULT_MODEL)
+    i.add_argument("--model-id", default=None)
+    i.add_argument("--repo-id", default=None)
+    i.add_argument("--model-name", default=None)
     args = ap.parse_args()
 
     if args.cmd == "probe":
@@ -235,7 +472,15 @@ def main():
         print(text)
         return
 
-    out = install(args.workspace, args.repo_id, args.model_name)
+    if args.cmd == "recommend":
+        out = recommend_models()
+        text = json.dumps(out, ensure_ascii=False, indent=2)
+        if args.json_out:
+            Path(args.json_out).write_text(text, encoding="utf-8")
+        print(text)
+        return
+
+    out = install(args.workspace, args.repo_id, args.model_name, args.model_id)
     print(json.dumps(out, ensure_ascii=False, indent=2))
     print("下一步：用返回的 venv_python 运行 whisper_transcribe.py。", file=sys.stderr)
 

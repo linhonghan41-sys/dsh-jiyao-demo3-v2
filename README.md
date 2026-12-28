@@ -13,7 +13,7 @@ An interview-minutes workbench for DeepSeek Harness: local Whisper transcription
 - **内嵌会话**：任务启动后，DSH 会话直接显示在工作台内，可继续对话、审批和提问；会话仍归属于所选工作区。
 - **模型与思考档位**：实时读取本机模型列表；思考档位默认选择 `Low`，模型不支持时回退到该模型的默认档位，也可以手动切换。
 - **双转录**：音频/视频输入会并行启动本地 Whisper 和千问「音视频速读」，Whisper 完成后自动收取千问结果并做 crosscheck。
-- **本地 Whisper 管理**：自动扫描整机可用的 CTranslate2 模型；没有模型时可在工作区一键安装。转录进程使用全局 FIFO 队列，一次只加载一个模型。
+- **本地 Whisper 管理**：自动扫描整机可用的 CTranslate2 模型；没有模型时可按本机芯片自动推荐并在工作区一键安装，也可从 6 个候选模型中选择。转录进程使用全局 FIFO 队列，一次只加载一个模型。
 - **任务归档**：最近任务支持下载交付文件、打开会话、归档、取消归档和删除；任务卡整行可点击打开会话。
 - **规范命名**：终稿自动识别为 `公司名[部门名（如有）]_会议纪要_yymmdd.docx`，并同步更新任务标题和会话标题。
 
@@ -62,10 +62,29 @@ An interview-minutes workbench for DeepSeek Harness: local Whisper transcription
 ### 本地 Whisper
 
 - 工作台打开时自动扫描本机可用的 Whisper 模型，显示名称、路径和大小；选中的模型路径会随任务提示词传给助手。
-- 没有可用模型时，点击 **安装到工作区** 会在所选工作区创建 `.jiyao_whisper/`，联网安装 `faster-whisper` 并下载默认的 `large-v3-turbo` 模型；只有点击按钮才会执行安装。
+- 没有可用模型时，安装区会读取芯片型号、GPU 核心数和统一内存，推荐速度与中文准确率均衡的模型，并列出 6 个候选模型供选择。点击 **安装到工作区** 会在所选工作区创建 `.jiyao_whisper/`，联网安装 `faster-whisper` 和所选模型；只有点击按钮才会执行安装。
 - 多个任务同时转录时使用共享 FIFO 队列，一次只允许一个进程加载模型；排队中的任务显示 `排队第 N/M 位`。
 - 会话被停止或中断时，插件会终止该会话的 Whisper 进程并释放模型；也可以在 **Whisper 转录队列** 中点击 **停止并释放模型** 手动中断。中断后继续任务需要重新跑完整转录。
 - 宽限期默认 2.5 秒，可用环境变量 `JIYAO_WHISPER_STOP_GRACE_MS`（100–10000 毫秒）调整。
+
+#### 模型推荐规则
+
+插件只安装 faster-whisper 可直接加载的 CTranslate2 模型。默认推荐策略优先选择效率与质量均衡的模型，而不是单纯追求最大模型：
+
+| 宿主芯片 | 默认推荐 | 说明 |
+| --- | --- | --- |
+| Apple M1（8/16GB 统一内存） | `small` | M1 基础款内存带宽与 GPU 规模有限，轻量模型更流畅 |
+| M1 Pro / Max / Ultra（16GB+） | `large-v3-turbo` | Pro 及以上芯片的 GPU 规模和带宽足以高效运行 809M 参数模型 |
+| M2 / M3 / M4 / M5 基础款 8GB | `small` | 8GB 统一内存优先保证速度与稳定性 |
+| M2 / M3 / M4 / M5 基础款 16GB+ | `large-v3-turbo` | 现代基础款 GPU 与 16GB+ 统一内存可均衡运行 turbo |
+| M2–M5 Pro / Max / Ultra（16GB+） | `large-v3-turbo` | 优先速度与准确率平衡 |
+| 非 Apple Silicon，16GB+ | `medium` | 通用均衡选择 |
+| 非 Apple Silicon，8–15GB | `small` | 轻量选择 |
+| 非 Apple Silicon，<8GB | `base` | 低内存选择 |
+
+每个宿主都可以在 `tiny`、`base`、`small`、`medium`、`large-v3-turbo`、`large-v3` 六个候选中改选。模型体积和速度/质量是相对排序：`tiny` 约 75MB、`base` 约 145MB、`small` 约 484MB、`medium` 约 1.53GB、`large-v3-turbo` 约 1.54GB、`large-v3` 约 3.09GB。
+
+本机（Apple M5、8 核 GPU、16GB 统一内存、`ctranslate2 4.9.4`）用 `large-v3-turbo` 的实际转录记录在长录音上约为 4–8 倍实时；`detect_devices()` 在 Apple Silicon 上优先尝试 MPS，失败会回退 CPU int8。
 
 ### 千问「音视频速读」
 
