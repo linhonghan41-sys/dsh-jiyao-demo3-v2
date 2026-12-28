@@ -1,0 +1,64 @@
+{
+  "name": "dsh-jiyao-demo3-v2",
+  "version": "1.9.6",
+  "private": true,
+  "type": "module",
+  "description": "Adds an Interview minutes sidebar workbench with in-plugin conversation, workspace-linked task archive/delete, live model and reasoning-effort selection, workspace selection, whole-machine Whisper model discovery/install, interruption-triggered Whisper process/model release, standardized final minutes filenames, automatic conversation titles, post-create upload clearing, a FIFO multi-task Whisper queue, and a Qwen 音视频速读 browser bridge for automatic second transcripts and crosscheck.",
+  "license": "MIT",
+  "author": "linhonghan41-sys",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/linhonghan41-sys/dsh-jiyao-demo3-v2.git"
+  },
+  "homepage": "https://github.com/linhonghan41-sys/dsh-jiyao-demo3-v2#readme",
+  "bugs": {
+    "url": "https://github.com/linhonghan41-sys/dsh-jiyao-demo3-v2/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "interview-minutes",
+    "transcription",
+    "whisper",
+    "qwen",
+    "word-docx"
+  ],
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "whisper-scan.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "README.md",
+    "skill",
+    "tests"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-chat"
+      ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "title": "示例科技访谈纪要",
+  "interviewee": "创始人",
+  "topic": "客户验证",
+  "mode": "single",
+  "summary": {
+    "主要客户": {
+      "text": "公司已送样，尚未下单。",
+      "refs": [
+        "F1"
+      ]
+    }
+  },
+  "sections": [
+    {
+      "title": "商业化进展",
+      "qa": [
+        {
+          "id": "Q1",
+          "question": "目前验证进展如何？",
+          "refs": [],
+          "answers": [
+            {
+              "paragraphs": [
+                {
+                  "text": "我们已送样，尚未下单。",
+                  "refs": [
+                    "F1"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

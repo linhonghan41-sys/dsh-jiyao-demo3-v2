@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Company interview minutes",
+    "description": "Adds an “Interview minutes” workbench to the left sidebar: choose a DSH workspace, a live model catalog entry and reasoning effort, attach audio or transcripts, then start a new session with the bundled skill and continue the conversation inside the plugin without leaving for the workspace conversation page. Recent tasks can be archived or deleted in sync with the workspace sidebar’s session archive. Automatically scans the whole machine for CTranslate2 Whisper models (not limited to the current workspace or a name allowlist), displays them and lets you choose one for the task; offers a user-triggered workspace install when needed. During transcription it shows the PID, device and progress; stopping the session or clicking “Interrupt and release Whisper” interrupts the process and releases the model and GPU cache. Also registers the jiyao-demo3-v2 skill and its local transcription, crosscheck, evidence-check and Word export scripts."
+  }
+}

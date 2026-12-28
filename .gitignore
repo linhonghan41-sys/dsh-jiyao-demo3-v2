@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Dependencies
+node_modules/
+
+# Runtime / local state
+.jiyao_whisper/
+whisper-runs/
+qwen-audioread/
+*.log
+
+# Build output
+dist/
+*.tgz
+
+# Editors
+.vscode/
+.idea/

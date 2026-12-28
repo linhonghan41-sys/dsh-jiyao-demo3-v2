@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>公司访谈纪要工作台 — DeepSeek Harness 插件</title>
+  <meta name="description" content="把访谈录音、逐字稿和参考转录稿整理成可追溯、可复核的 Q&A Word 纪要。DeepSeek Harness 插件，支持本地 Whisper 与千问并行双转录。">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: #f7f4ee;
+      --card: #fdfbf7;
+      --ink: #1f1b16;
+      --muted: #5e554a;
+      --line: rgba(31, 27, 22, 0.1);
+      --accent: #b4532a;
+      --accent-ink: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #161513;
+        --card: #1c1a18;
+        --ink: #efe9de;
+        --muted: #aaa398;
+        --line: rgba(239, 233, 222, 0.12);
+        --accent: #e8956a;
+        --accent-ink: #1c1a18;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 28px 0; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: 0.01em; }
+    .brand-mark { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 8px; display: grid; place-items: center; color: var(--accent); font-family: "Songti SC", "Noto Serif SC", serif; font-size: 16px; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 14px; margin-left: 20px; }
+    nav a:hover { color: var(--ink); }
+    .hero { padding: 88px 0 56px; max-width: 780px; }
+    .eyebrow { font-size: 13px; letter-spacing: 0.08em; color: var(--accent); margin: 0 0 20px; }
+    h1 { font-family: "Songti SC", "Noto Serif SC", Georgia, serif; font-weight: 700; font-size: clamp(36px, 5.2vw, 58px); line-height: 1.18; letter-spacing: -0.01em; margin: 0 0 24px; text-wrap: balance; }
+    .lead { font-size: 18px; color: var(--muted); margin: 0 0 32px; max-width: 620px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 10px; text-decoration: none; font-size: 15px; font-weight: 500; border: 1px solid var(--line); color: var(--ink); background: var(--card); }
+    .btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .btn:hover { opacity: 0.88; }
+    section { padding: 64px 0; border-top: 1px solid var(--line); }
+    h2 { font-family: "Songti SC", "Noto Serif SC", Georgia, serif; font-weight: 700; font-size: 28px; line-height: 1.3; margin: 0 0 12px; }
+    .section-lead { color: var(--muted); margin: 0 0 32px; max-width: 620px; }
+    .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .feature { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+    .feature h3 { font-size: 16px; margin: 0 0 6px; font-weight: 600; }
+    .feature p { margin: 0; color: var(--muted); font-size: 14px; }
+    .feature .num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--accent); display: block; margin-bottom: 12px; }
+    .steps { display: grid; gap: 12px; }
+    .step { display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    .step-no { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 600; }
+    .step h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+    .step p { margin: 0; color: var(--muted); font-size: 14px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 2px 6px; border-radius: 5px; }
+    pre { margin: 8px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); overflow-x: auto; }
+    pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.7; }
+    footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+    footer a { color: var(--muted); }
+    @media (max-width: 720px) {
+      .hero { padding: 56px 0 40px; }
+      .features { grid-template-columns: 1fr; }
+      nav a:first-child { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand"><span class="brand-mark">纪</span>公司访谈纪要工作台</div>
+      <nav><a href="#features">功能</a><a href="#install">安装</a><a href="https://github.com/linhonghan41-sys/dsh-jiyao-demo3-v2">GitHub</a></nav>
+    </header>
+
+    <div class="hero">
+      <p class="eyebrow">DeepSeek Harness 插件</p>
+      <h1>把访谈录音，整理成可复核的纪要</h1>
+      <p class="lead">在 DSH 侧栏里完成上传、模型选择、转录与复核。录音、逐字稿和参考转录稿最终成为可追溯的 Q&amp;A Word 纪要。</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/linhonghan41-sys/dsh-jiyao-demo3-v2">查看仓库</a>
+        <a class="btn" href="#install">安装步骤</a>
+      </div>
+    </div>
+
+    <section id="features">
+      <h2>它做什么</h2>
+      <p class="section-lead">一个工作台，覆盖从原始材料到终稿的整条流程。</p>
+      <div class="features">
+        <div class="feature"><span class="num">01</span><h3>双转录并行</h3><p>音频输入同时启动本地 Whisper 和千问「音视频速读」，Whisper 完成后自动收取千问结果并做 crosscheck。</p></div>
+        <div class="feature"><span class="num">02</span><h3>本地 Whisper</h3><p>自动扫描本机模型，支持在工作区一键安装。多任务使用全局 FIFO 队列，一次只加载一个模型。</p></div>
+        <div class="feature"><span class="num">03</span><h3>内嵌会话</h3><p>任务启动后直接在侧栏内继续 DSH 会话，可审批、提问和追问，无需切换页面。</p></div>
+        <div class="feature"><span class="num">04</span><h3>任务与归档</h3><p>最近任务支持下载交付文件、打开会话、归档和删除；终稿按约定自动命名并同步标题。</p></div>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>安装</h2>
+      <p class="section-lead">需要 DSH <code>^0.4.0-rc.1</code>、Python 3.9+；音频转录需要 faster-whisper 和 Whisper 模型。</p>
+      <div class="steps">
+        <div class="step"><span class="step-no">1</span><div><h3>克隆仓库</h3><pre><code>git clone https://github.com/linhonghan41-sys/dsh-jiyao-demo3-v2.git</code></pre></div></div>
+        <div class="step"><span class="step-no">2</span><div><h3>在 DSH 中添加插件</h3><p>打开 <strong>插件 → 添加插件</strong>，选择克隆下来的目录；或让助手用 <code>plugin_manager</code> 安装该目录。</p></div></div>
+        <div class="step"><span class="step-no">3</span><div><h3>开始使用</h3><p>在侧栏点击 <strong>访谈纪要</strong>，选择工作区、模型和材料，点击 <strong>创建任务并开始</strong>。</p></div></div>
+      </div>
+    </section>
+
+    <footer>
+      <span>MIT License · DeepSeek Harness 插件</span>
+      <span><a href="https://github.com/linhonghan41-sys/dsh-jiyao-demo3-v2#readme">完整文档</a> · <a href="https://github.com/linhonghan41-sys/dsh-jiyao-demo3-v2/releases">版本发布</a></span>
+    </footer>
+  </div>
+</body>
+</html>

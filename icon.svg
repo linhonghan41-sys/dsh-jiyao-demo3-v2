@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="jiyao-paper" x1="8" y1="5" x2="28" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3e87a6"/>
+      <stop offset="1" stop-color="#245a78"/>
+    </linearGradient>
+  </defs>
+  <path d="M9.2 4.75h11.2l7 7V30a1.25 1.25 0 0 1-1.25 1.25H9.2A1.25 1.25 0 0 1 7.95 30V6A1.25 1.25 0 0 1 9.2 4.75Z" fill="url(#jiyao-paper)"/>
+  <path d="M20.4 4.75v5.55a1.45 1.45 0 0 0 1.45 1.45h5.55" fill="#7fbdd5"/>
+  <rect x="11.4" y="14.1" width="13.2" height="2.1" rx="1.05" fill="#eef8fc"/>
+  <rect x="11.4" y="18.8" width="13.2" height="2.1" rx="1.05" fill="#eef8fc"/>
+  <rect x="11.4" y="23.5" width="8.4" height="2.1" rx="1.05" fill="#eef8fc"/>
+</svg>
